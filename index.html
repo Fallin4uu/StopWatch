@@ -9,16 +9,23 @@
         body {
             font-family: 'Arial', sans-serif;
             background-color: #f0f0f0;
-            display: block;
+            display: flex;
+            flex-direction: column;
             justify-content: center;
             align-items: center;
             min-height: 100vh;
+            margin: 0;
+            padding: 16px;
+            box-sizing: border-box;
             text-align: center;
         }
 
         .stopwatch-container {
             background-color: #ffffff;
             padding: 40px;
+            width: 100%;
+            max-width: 420px;
+            box-sizing: border-box;
             border-radius: 10px;
             box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
         }
@@ -27,7 +34,8 @@
             font-size: 5rem;
             font-weight: bold;
             color: #333;
-            margin-bottom: 30px;
+            margin-bottom: 15px;
+            font-variant-numeric: tabular-nums;
             font-family: 'Courier New', Courier, monospace;
         }
 
@@ -51,6 +59,24 @@
             opacity: 0.85;
         }
 
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        progress {
+            width: 100%;
+            height: 10px;
+            margin-bottom: 25px;
+            accent-color: #28a745;
+        }
+
+        #status {
+            min-height: 1.4em;
+            margin: 20px 0 0;
+            color: #555;
+        }
+
         #start-btn {
             background-color: #28a745;
         }
@@ -69,13 +95,15 @@
     <h1>Stopwatch made only for 30 seconds.</h1>
 
     <div class="stopwatch-container">
-        <div id="time-display">0</div>
+        <div id="time-display">0.0</div>
+        <progress id="progress" max="30" value="0" aria-label="Time used"></progress>
 
         <div class="controls">
             <button id="start-btn" class="btn">Start</button>
             <button id="stop-btn" class="btn">Stop</button>
             <button id="reset-btn" class="btn">Reset</button>
         </div>
+        <p id="status" role="status">Ready</p>
     </div>
 
     <script>
@@ -84,40 +112,64 @@
         const stopBtn = document.getElementById('stop-btn');
         const resetBtn = document.getElementById('reset-btn');
 
-        let currentTime = 0;
+        const progress = document.getElementById('progress');
+        const statusText = document.getElementById('status');
+
+        const LIMIT = 30; // seconds
+        let currentTime = 0;      // seconds shown
+        let startedAt = 0;        // clock reading that matches 0 seconds
         let timerInterval = null;
 
+        function render(message) {
+            timeDisplay.textContent = (Math.floor(currentTime * 10) / 10).toFixed(1);
+            progress.value = currentTime;
+            startBtn.disabled = timerInterval !== null || currentTime >= LIMIT;
+            stopBtn.disabled = timerInterval === null;
+            resetBtn.disabled = timerInterval === null && currentTime === 0;
+            if (message) statusText.textContent = message;
+        }
+
+        // Reads the real clock each time. Counting ticks drifts and loses time when the tab is in the background.
         function runTimer() {
-            currentTime += 1;
-
-            timeDisplay.textContent = currentTime;
-
-            if (currentTime >= 30) {
-                stopTimer();
+            currentTime = Math.min(LIMIT, (performance.now() - startedAt) / 1000);
+            if (currentTime >= LIMIT) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+                render("Time's up: 30 seconds!");
+            } else {
+                render();
             }
         }
 
         function startTimer() {
-            if (timerInterval === null && currentTime < 30) {
-                timerInterval = setInterval(runTimer, 1000);
+            if (timerInterval === null && currentTime < LIMIT) {
+                startedAt = performance.now() - currentTime * 1000;
+                timerInterval = setInterval(runTimer, 50);
+                render('Running');
             }
         }
 
         function stopTimer() {
+            if (timerInterval === null) return;
+            runTimer();
+            if (timerInterval === null) return; // reached the limit on that last reading
             clearInterval(timerInterval);
             timerInterval = null;
+            render('Stopped');
         }
 
         function resetTimer() {
-            stopTimer();
+            clearInterval(timerInterval);
+            timerInterval = null;
             currentTime = 0;
-            timeDisplay.textContent = currentTime;
+            render('Ready');
         }
 
         // --- Attach Event Listeners to Buttons ---
         startBtn.addEventListener('click', startTimer);
         stopBtn.addEventListener('click', stopTimer);
         resetBtn.addEventListener('click', resetTimer);
+        render();
 
     </script>
 </body>
